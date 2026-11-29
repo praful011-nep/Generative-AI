@@ -4,7 +4,7 @@ from langchain_huggingface import HuggingFaceEmbeddings
     Model is locally installed and run from huggingface
 '''
 
-# Initialize Google embedding model
+# Initialize local embedding model
 embeddings = HuggingFaceEmbeddings(
     model_name = "sentence-transformers/all-MiniLM-L6-v2"
 )

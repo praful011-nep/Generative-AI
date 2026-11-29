@@ -51,5 +51,12 @@ vectorstore = Chroma.from_documents(
     - Binary files -> Store vector index data used for similarity searching.
     - ChromaDB manages the storage of embeddings and original document content internally.
 '''
+# Conduct a similarity search
+# k=2 retrives 2 embeddings that are similar of given query
+result = vectorstore.similarity_search("What is used for dat analysis?",k=2)
+
+for r in result:
+    print(r.page_content)
+    print(r.metadata)
 
 

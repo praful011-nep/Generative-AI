@@ -9,3 +9,8 @@ docs = [
     Document(page_content="Pandas is used for data analysis in Python.", metadata={"source": "DataScience_book"}),
     Document(page_content="Neural networks are used in deep learning.", metadata={"source": "DL_book"}),
 ]
+
+embeddings = HuggingFaceEmbeddings(
+    model_name = "sentence-transformers/all-MiniLM-L6-v2"
+)
+

@@ -54,9 +54,14 @@ vectorstore = Chroma.from_documents(
 # Conduct a similarity search
 # k=2 retrives 2 embeddings that are similar of given query
 result = vectorstore.similarity_search("What is used for dat analysis?",k=2)
+# NOTE: Re-running from_documents() may insert duplicate documents into an existing ChromaDB directory if new IDs are generated.
 
 for r in result:
     print(r.page_content)
     print(r.metadata)
 
+retirever = vectorstore.as_retriever()
+docs = retirever.invoke("Explain deep learning")
 
+for d in docs:
+    print(d.page_content)

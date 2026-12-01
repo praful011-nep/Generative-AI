@@ -1,7 +1,8 @@
 # Generative AI with LangChain
 
 > A hands-on learning workspace for building chat-model integrations,
-> embeddings, structured extraction apps, and RAG pipelines with LangChain.
+> embeddings, structured extraction apps, text splitters, vector stores, and
+> RAG pipelines with LangChain.
 
 [![Python](https://img.shields.io/badge/Python-3.12%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![LangChain](https://img.shields.io/badge/LangChain-🦜🔗-1C3C3C)](https://www.langchain.com/)
@@ -33,15 +34,17 @@ This repository is my hands-on workspace for learning **Generative AI
 engineering** with LangChain. Instead of only reading documentation, each folder
 focuses on small, runnable experiments—from calling hosted and local LLMs to
 preserving chat history, generating vector embeddings, extracting Pydantic-validated
-data, and loading external documents for Retrieval-Augmented Generation (RAG).
+data, splitting documents, and storing embeddings in a vector database for
+Retrieval-Augmented Generation (RAG).
 
 ---
 
 ## Current Status
 
 This repository is actively in progress and organized into numbered learning
-modules (`A` through `D`), moving from chat models and embeddings to structured
-extraction apps and RAG document loaders.
+modules (`A` through `E`), progressing from chat models and embeddings to
+structured extraction apps, RAG document loaders, text splitters, and Chroma
+vector stores.
 
 ### Implemented
 
@@ -69,7 +72,16 @@ extraction apps and RAG document loaders.
   (`PyPDFLoader`), and web pages (`WebBaseLoader`) in `D.RAG/Document_Loaders/`
 - RAG architecture and concept study notes in
   `D.RAG/Document_Loaders/RAG noted GROQ.txt`
-- A multi-source document loading and Groq summarization script in `D.RAG/main.py`
+- Text-splitting experiments using `CharacterTextSplitter`, `TokenTextSplitter`,
+  and `RecursiveCharacterTextSplitter` in `D.RAG/II.Text_Splitters/`
+- A PDF-to-Chroma ingestion pipeline in `D.RAG/create_database.py` using
+  `deeplearning.pdf`, `RecursiveCharacterTextSplitter`, `all-MiniLM-L6-v2`, and
+  persisted storage in `chroma_db/`
+- A reusable Groq summarization prompt/model setup in `D.RAG/main.py` and a
+  combined loaders + splitter + Chroma + Groq walkthrough in
+  `D.RAG/implementation.py`
+- A Chroma vector-store experiment demonstrating `similarity_search` and
+  `as_retriever()` in `E.VectorStores/1.DB.py`
 - Environment variable management with `python-dotenv` and VS Code terminal
   `.env` support in `.vscode/settings.json`
 - Full dependency specification in `requirements.txt` covering LangChain,
@@ -77,10 +89,10 @@ extraction apps and RAG document loaders.
 
 ### Planned / Future Extensions
 
-- Text splitting strategies (`CharacterTextSplitter`,
-  `RecursiveCharacterTextSplitter`, `TokenTextSplitter`)
-- Vector databases and semantic retrieval (`Chroma`, `FAISS`, `pgvector`, BM25)
-- End-to-end RAG question-answering pipelines and UIs
+- End-to-end RAG question-answering pipeline connecting retrieved Chroma chunks
+  into the LLM prompt and a Streamlit Q&A UI
+- Additional vector stores and retrieval strategies (`FAISS`, `pgvector`, MMR,
+  multi-query, BM25, and reranking)
 - LangChain Expression Language (LCEL) runnables, tool calling, and LangGraph
   agents
 - Backend API serving with FastAPI and Uvicorn
@@ -99,10 +111,10 @@ extraction apps and RAG document loaders.
   (`sentence-transformers/all-MiniLM-L6-v2`) text embeddings
 - [x] **RAG — Document loaders:** Loading text files, PDFs, and web pages into
   LangChain `Document` objects
-- [ ] **RAG — Text splitters & vector stores:** Chunking documents and indexing
-  vectors into Chroma / FAISS
-- [ ] **RAG — Retrieval & Q&A:** Similarity/MMR retrieval connected to an LLM
-  generation pipeline
+- [x] **RAG — Text splitters & vector stores:** Character, token, and recursive
+  character splitting, plus storing and querying vectors in Chroma (`chroma_db/`)
+- [ ] **RAG — End-to-end retrieval & Q&A:** Feeding retrieved vector-store
+  context into an LLM prompt for grounded question answering
 - [ ] **Runnables, tool calling & agents:** Composable LCEL chains, custom
   tools, and LangGraph agent workflows
 - [ ] **API serving:** Exposing LangChain pipelines with FastAPI
@@ -277,12 +289,13 @@ streamlit run C.CineSage/UICineSage2.py
 
 ---
 
-### 4. RAG & Document Loaders (`D.RAG/`)
+### 4. RAG: Document Loaders & Text Splitters (`D.RAG/`)
 
 #### Individual document loaders
 
 The [`D.RAG/Document_Loaders/`](D.RAG/Document_Loaders/) folder contains
-isolated loader examples and sample source documents:
+isolated loader examples and sample source documents (`RAG noted GROQ.txt`,
+`Chapter9IntroductiontoMLRegression1_...pdf`, and `deeplearning.pdf`):
 
 - [`text.py`](D.RAG/Document_Loaders/text.py) — Loads
   [`RAG noted GROQ.txt`](D.RAG/Document_Loaders/RAG%20noted%20GROQ.txt) with
@@ -301,27 +314,93 @@ python D.RAG/Document_Loaders/pdf.py
 python D.RAG/Document_Loaders/page.py
 ```
 
-> [!NOTE]
-> `text.py`, `pdf.py`, and `D.RAG/main.py` currently reference absolute Windows
-> paths (`C:\Users\prafu\Music\Generative-AI\...`). Update those paths if you
-> clone the repository to another location or OS. `page.py` requires an active
-> internet connection.
+#### Text splitters
 
-#### Combined loader + summarization pipeline
+The [`D.RAG/II.Text_Splitters/`](D.RAG/II.Text_Splitters/) folder compares
+three LangChain text-splitting approaches (`langchain_text_splitters`):
 
-[`D.RAG/main.py`](D.RAG/main.py) brings together `TextLoader`, `PyPDFLoader`,
-and `WebBaseLoader`, inserts loaded `page_content` into a `ChatPromptTemplate`
-summarization prompt, and invokes `ChatGroq` (`openai/gpt-oss-120b`) on the
-loaded web page document (`prompturl`).
+- [`1.character_based.py`](D.RAG/II.Text_Splitters/1.character_based.py) —
+  Uses `CharacterTextSplitter` (`separator=""`, `chunk_size=10`,
+  `chunk_overlap=1`) on `RAG noted GROQ.txt` and prints the chunk count and each
+  chunk's content.
+- [`2.token_based.py`](D.RAG/II.Text_Splitters/2.token_based.py) — Uses
+  `TokenTextSplitter` (`chunk_size=1000`, `chunk_overlap=1`) on the regression
+  PDF and prints `chunks[15]`.
+- [`3.recursive_character_based.py`](D.RAG/II.Text_Splitters/3.recursive_character_based.py) —
+  Uses `RecursiveCharacterTextSplitter` (`chunk_size=1000`, `chunk_overlap=10`,
+  separator hierarchy `["\n\n", "\n", " ", ""]`) on the regression PDF and
+  prints `chunks[0].page_content`.
 
-Run it with:
+Run them from the repository root (no API keys required):
 
 ```bash
-python D.RAG/main.py
+python D.RAG/II.Text_Splitters/1.character_based.py
+python D.RAG/II.Text_Splitters/2.token_based.py
+python D.RAG/II.Text_Splitters/3.recursive_character_based.py
 ```
 
-Requires `GROQ_API_KEY`, internet access, and valid paths to the sample text and
-PDF files.
+#### Create persisted Chroma database (`create_database.py`)
+
+[`D.RAG/create_database.py`](D.RAG/create_database.py) executes the full local
+ingestion workflow:
+
+1. Loads [`deeplearning.pdf`](D.RAG/Document_Loaders/deeplearning.pdf) with
+   `PyPDFLoader`.
+2. Splits pages using `RecursiveCharacterTextSplitter` (`chunk_size=1000`,
+   `chunk_overlap=200`).
+3. Embeds chunks locally with `HuggingFaceEmbeddings`
+   (`sentence-transformers/all-MiniLM-L6-v2`).
+4. Persists the vectors in [`chroma_db/`](chroma_db/).
+
+Run it from the repository root (no API key required):
+
+```bash
+python D.RAG/create_database.py
+```
+
+#### Combined pipeline & prompt setup (`implementation.py` & `main.py`)
+
+- [`D.RAG/main.py`](D.RAG/main.py) defines the shared `ChatPromptTemplate`
+  summarization template and `ChatGroq` (`openai/gpt-oss-120b`) client setup.
+- [`D.RAG/implementation.py`](D.RAG/implementation.py) demonstrates loading
+  multiple sources (`TextLoader`, `PyPDFLoader`, `WebBaseLoader`), chunking and
+  indexing `deeplearning.pdf` into `chroma_db/`, formatting prompts, and
+  invoking `ChatGroq`.
+
+Run `implementation.py` with:
+
+```bash
+python D.RAG/implementation.py
+```
+
+Requires `GROQ_API_KEY`, internet access (for `WebBaseLoader`), and valid local
+document paths.
+
+> [!NOTE]
+> `text.py`, `pdf.py`, the scripts in `D.RAG/II.Text_Splitters/`,
+> `D.RAG/create_database.py`, and `D.RAG/implementation.py` currently reference
+> absolute Windows paths (`C:\Users\prafu\Music\Generative-AI\...`). Update
+> those paths if you clone the repository to another location or OS.
+
+---
+
+### 5. Vector Stores & Retrieval (`E.VectorStores/`)
+
+[`E.VectorStores/1.DB.py`](E.VectorStores/1.DB.py) demonstrates creating and
+querying a Chroma vector store:
+
+1. Wraps sample texts in LangChain `Document` objects with `metadata`.
+2. Generates local embeddings with `sentence-transformers/all-MiniLM-L6-v2`.
+3. Persists embeddings and document metadata to [`chroma_db/`](chroma_db/) via
+   `Chroma.from_documents`.
+4. Queries the store using both `vectorstore.similarity_search(..., k=2)` and
+   `vectorstore.as_retriever().invoke(...)`.
+
+Run it from the repository root (no API key required):
+
+```bash
+python E.VectorStores/1.DB.py
+```
 
 ---
 
@@ -336,20 +415,20 @@ PDF files.
 - **Local Inference & Embeddings:** `transformers`, `sentence-transformers`
 - **Document Loaders:** `TextLoader`, `PyPDFLoader` (`pypdf`), `WebBaseLoader`
   (`beautifulsoup4`)
+- **Text Splitters:** `langchain-text-splitters`, `tiktoken`
+- **Vector Store:** Chroma (`chromadb` via `langchain_community.vectorstores.Chroma`)
 - **Structured Output:** `pydantic`, `PydanticOutputParser`
 - **Web UI:** `streamlit`
 - **Configuration:** `python-dotenv`
 
 ### Ready in `requirements.txt` for Upcoming Modules
 
-- **Text Splitting & Tokenization:** `langchain-text-splitters`,
-  `langchain-classic`, `tiktoken`
-- **Vector Stores:** `chromadb`, `langchain-chroma`, `faiss-cpu`,
+- **Additional Vector Stores:** `langchain-chroma`, `faiss-cpu`,
   `langchain-postgres`, `pgvector`
 - **Retrieval & Reranking:** `rank-bm25`, `cohere`
 - **Additional Document Loaders:** `pymupdf`, `python-docx`, `docx2txt`, `lxml`,
   `unstructured`
-- **Agent Orchestration & Tracing:** `langgraph`, `langsmith`
+- **Agent Orchestration & Tracing:** `langgraph`, `langsmith`, `langchain-classic`
 - **Additional Providers:** `langchain-openai`, `langchain-mistralai`
 - **Backend & Database:** `fastapi`, `uvicorn`, `python-multipart`, `requests`,
   `sqlalchemy`, `psycopg[binary]`
@@ -358,21 +437,19 @@ PDF files.
 
 ## How RAG Fits Together
 
-The current `D.RAG` module implements **Document Loading -> Prompt -> LLM
-Summarization**, while the full RAG architecture being built in this workspace
-follows this flow:
+The repository now implements ingestion, splitting, embedding, vector storage,
+and basic retrieval, with end-to-end retrieved-context Q&A coming next:
 
 ```mermaid
 flowchart LR
-    A["Documents (TXT / PDF / Web)"] --> B[Document Loaders]
-    B --> C["Prompt + LLM (Current D.RAG/main.py)"]
-    B -.-> D["Text Splitters (Planned)"]
-    D -.-> E["Embedding Model (B.EmbeddingModels)"]
-    E -.-> F[("Vector Store (Planned)")]
-    Q[User Question] -.-> R["Retriever (Planned)"]
-    F -.-> R
-    R -.-> P["Prompt + Retrieved Context"]
-    P -.-> L[LLM]
+    A["Documents (TXT / PDF / Web)"] --> B["Document Loaders (D.RAG/Document_Loaders)"]
+    B --> C["Text Splitters (D.RAG/II.Text_Splitters)"]
+    C --> D["Embedding Model (B.EmbeddingModels)"]
+    D --> E[("Chroma Vector Store (chroma_db / E.VectorStores)")]
+    Q[User Question] --> R["Retriever (as_retriever / similarity_search)"]
+    E --> R
+    R -.-> P["Prompt + Retrieved Context (Next Step)"]
+    P -.-> L["LLM (D.RAG/main.py)"]
     L -.-> O[Grounded Answer]
 ```
 
@@ -383,32 +460,42 @@ flowchart LR
 ```text
 Generative-AI/
 ├── A.Chatmodels/
-│   ├── chat.py                     # Groq (init_chat_model) & Gemini examples
-│   ├── chatbot.py                  # Interactive Groq terminal chatbot with modes
-│   ├── ChatbotUI.py                # Streamlit Groq chatbot UI
-│   ├── huggingface.py              # Hugging Face hosted endpoint (DeepSeek)
-│   └── loalmodel.py                # Local TinyLlama HuggingFacePipeline example
+│   ├── chat.py                         # Groq (init_chat_model) & Gemini examples
+│   ├── chatbot.py                      # Interactive Groq terminal chatbot with modes
+│   ├── ChatbotUI.py                    # Streamlit Groq chatbot UI
+│   ├── huggingface.py                  # Hugging Face hosted endpoint (DeepSeek)
+│   └── loalmodel.py                    # Local TinyLlama HuggingFacePipeline example
 ├── B.EmbeddingModels/
-│   ├── embeddings.py               # Google Gemini embeddings (768-dim)
-│   └── huggingface_embedding.py    # Local all-MiniLM-L6-v2 embeddings
+│   ├── embeddings.py                   # Google Gemini embeddings (768-dim)
+│   └── huggingface_embedding.py        # Local all-MiniLM-L6-v2 embeddings
 ├── C.CineSage/
-│   ├── core.py                     # CLI Pydantic movie extractor
-│   ├── UICineSage1.py              # Streamlit Movie Information Assistant
-│   └── UICineSage2.py              # Streamlit JSON Movie Information Extractor
+│   ├── core.py                         # CLI Pydantic movie extractor
+│   ├── UICineSage1.py                  # Streamlit Movie Information Assistant
+│   └── UICineSage2.py                  # Streamlit JSON Movie Information Extractor
 ├── D.RAG/
 │   ├── Document_Loaders/
 │   │   ├── Chapter9IntroductiontoMLRegression1_985a1194-056b-43c1-af86-bfa0dca9969a_268917_.pdf
-│   │   ├── page.py                 # WebBaseLoader example
-│   │   ├── pdf.py                  # PyPDFLoader example
-│   │   ├── RAG noted GROQ.txt      # RAG architecture & pipeline study notes
-│   │   └── text.py                 # TextLoader example
-│   └── main.py                     # Document loading + Groq summarization
+│   │   ├── deeplearning.pdf            # PDF ingested by create_database.py
+│   │   ├── page.py                     # WebBaseLoader example
+│   │   ├── pdf.py                      # PyPDFLoader example
+│   │   ├── RAG noted GROQ.txt          # RAG architecture & pipeline study notes
+│   │   └── text.py                     # TextLoader example
+│   ├── II.Text_Splitters/
+│   │   ├── 1.character_based.py        # CharacterTextSplitter example
+│   │   ├── 2.token_based.py            # TokenTextSplitter example
+│   │   └── 3.recursive_character_based.py # RecursiveCharacterTextSplitter example
+│   ├── create_database.py              # PDF -> chunks -> embeddings -> chroma_db
+│   ├── implementation.py               # Combined loaders, Chroma & Groq example
+│   └── main.py                         # Prompt template & ChatGroq setup
+├── E.VectorStores/
+│   └── 1.DB.py                         # Chroma persistence, similarity search & retriever
+├── chroma_db/                          # Persisted ChromaDB storage (SQLite + index)
 ├── .vscode/
-│   └── settings.json               # Enables .env loading in VS Code terminal
-├── .env                            # Local API keys (git-ignored, create locally)
+│   └── settings.json                   # Enables .env loading in VS Code terminal
+├── .env                                # Local API keys (git-ignored, create locally)
 ├── .gitignore
 ├── README.md
-└── requirements.txt                # Project dependencies
+└── requirements.txt                    # Project dependencies
 ```
 
 ---
@@ -423,10 +510,10 @@ Generative-AI/
   `GOOGLE_API_KEY`, `HUGGINGFACEHUB_ACCESS_TOKEN`)
 - A browser for the Streamlit apps (`ChatbotUI.py`, `UICineSage1.py`,
   `UICineSage2.py`)
-- Internet access for `WebBaseLoader` (`page.py`, `D.RAG/main.py`) and initial
-  Hugging Face model downloads
+- Internet access for `WebBaseLoader` (`page.py`, `D.RAG/implementation.py`)
+  and initial Hugging Face model downloads
 - Sufficient disk space and memory for local models (`TinyLlama` and
-  `all-MiniLM-L6-v2`)
+  `all-MiniLM-L6-v2`) and `chroma_db/`
 
 ### Installation
 
@@ -489,12 +576,23 @@ python C.CineSage/core.py
 streamlit run C.CineSage/UICineSage1.py
 streamlit run C.CineSage/UICineSage2.py
 
-# RAG document loaders & summarization
+# RAG document loaders & text splitters
 python D.RAG/Document_Loaders/text.py
 python D.RAG/Document_Loaders/pdf.py
 python D.RAG/Document_Loaders/page.py
-python D.RAG/main.py
+python D.RAG/II.Text_Splitters/1.character_based.py
+python D.RAG/II.Text_Splitters/2.token_based.py
+python D.RAG/II.Text_Splitters/3.recursive_character_based.py
+
+# Vector database creation & querying
+python D.RAG/create_database.py
+python E.VectorStores/1.DB.py
+python D.RAG/implementation.py
 ```
+
+*(Note: [`D.RAG/main.py`](D.RAG/main.py) currently only initializes the shared
+`ChatPromptTemplate` and `ChatGroq` objects and does not produce console output
+when run directly.)*
 
 ---
 
@@ -505,7 +603,7 @@ Create a `.env` file in the repository root (already listed in
 
 | Variable | Used By | Purpose |
 |---|---|---|
-| `GROQ_API_KEY` | `A.Chatmodels/chat.py`, `chatbot.py`, `ChatbotUI.py`, `C.CineSage/*`, `D.RAG/main.py` | Groq chat completions (`openai/gpt-oss-120b`) |
+| `GROQ_API_KEY` | `A.Chatmodels/chat.py`, `chatbot.py`, `ChatbotUI.py`, `C.CineSage/*`, `D.RAG/main.py`, `D.RAG/implementation.py` | Groq chat completions (`openai/gpt-oss-120b`) |
 | `GOOGLE_API_KEY` | `A.Chatmodels/chat.py`, `B.EmbeddingModels/embeddings.py` | Google Gemini chat (`gemini-3.8-flash`) & embeddings (`gemini-embedding-2`) |
 | `HUGGINGFACEHUB_ACCESS_TOKEN` | `A.Chatmodels/huggingface.py` | Hugging Face Inference API authentication |
 
@@ -517,9 +615,10 @@ Create a `.env` file in the repository root (already listed in
 > Remove the trailing space in those lines if your `.env` uses standard
 > `GOOGLE_API_KEY` / `GROQ_API_KEY` names and authentication fails.
 
-The local examples in `A.Chatmodels/loalmodel.py` and
-`B.EmbeddingModels/huggingface_embedding.py` run locally and do not require API
-keys.
+The local examples in `A.Chatmodels/loalmodel.py`,
+`B.EmbeddingModels/huggingface_embedding.py`, `D.RAG/II.Text_Splitters/*`,
+`D.RAG/create_database.py`, and `E.VectorStores/1.DB.py` run locally and do not
+require API keys.
 
 ---
 
@@ -538,10 +637,26 @@ keys.
 ### Hardcoded Windows Paths in `D.RAG`
 
 [`D.RAG/Document_Loaders/text.py`](D.RAG/Document_Loaders/text.py),
-[`D.RAG/Document_Loaders/pdf.py`](D.RAG/Document_Loaders/pdf.py), and
-[`D.RAG/main.py`](D.RAG/main.py) use absolute Windows file paths pointing to
-`C:\Users\prafu\Music\Generative-AI\...`. Update those paths to relative paths
-or your local directory if running on another machine or OS.
+[`D.RAG/Document_Loaders/pdf.py`](D.RAG/Document_Loaders/pdf.py),
+[`D.RAG/II.Text_Splitters/`](D.RAG/II.Text_Splitters/),
+[`D.RAG/create_database.py`](D.RAG/create_database.py), and
+[`D.RAG/implementation.py`](D.RAG/implementation.py) use absolute Windows file
+paths pointing to `C:\Users\prafu\Music\Generative-AI\...`. Update those paths
+to relative paths or your local directory if running on another machine or OS.
+
+### Text Splitters & Chroma Vector Store (`D.RAG` & `E.VectorStores`)
+
+- [`D.RAG/II.Text_Splitters/1.character_based.py`](D.RAG/II.Text_Splitters/1.character_based.py)
+  uses `chunk_size=10`, which prints hundreds of small chunks to the terminal.
+- Re-running `Chroma.from_documents(..., persist_directory="chroma_db")` in
+  [`D.RAG/create_database.py`](D.RAG/create_database.py),
+  [`D.RAG/implementation.py`](D.RAG/implementation.py), or
+  [`E.VectorStores/1.DB.py`](E.VectorStores/1.DB.py) appends duplicate entries if
+  [`chroma_db/`](chroma_db/) already exists. Delete or clear `chroma_db/` when
+  rebuilding from scratch.
+- [`D.RAG/implementation.py`](D.RAG/implementation.py) passes the full `docs`
+  list (`deeplearning.pdf`) into `template.format_messages(data=docs)`, which
+  can exceed model token limits depending on document length.
 
 ### Provider or Model Name Errors
 
@@ -552,9 +667,11 @@ model catalog and update the string in the corresponding script.
 
 ### Local Hugging Face Model Downloads
 
-`A.Chatmodels/loalmodel.py` and `B.EmbeddingModels/huggingface_embedding.py`
-download model weights on first execution. If they fail, check internet access,
-free disk space, available RAM, and your `transformers` / PyTorch installation.
+`A.Chatmodels/loalmodel.py`, `B.EmbeddingModels/huggingface_embedding.py`,
+`D.RAG/create_database.py`, `D.RAG/implementation.py`, and
+`E.VectorStores/1.DB.py` download Hugging Face weights on first execution. If
+they fail, check internet access, free disk space, available RAM, and your
+`transformers` / PyTorch installation.
 
 ### Structured Output Parsing Errors (`CineSage`)
 
@@ -590,7 +707,9 @@ a later commit does not remove it from Git history.
 - Building interactive AI interfaces with Streamlit
 - Generating cloud and local vector embeddings
 - Enforcing structured LLM outputs using Pydantic and `PydanticOutputParser`
-- Loading text, PDF, and web documents into LangChain `Document` objects for RAG
+- Loading text, PDF, and web documents into LangChain `Document` objects
+- Splitting documents with character, token, and recursive character splitters
+- Persisting and querying embeddings in a Chroma vector database for RAG
 
 ---
 

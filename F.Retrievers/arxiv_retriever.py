@@ -1,5 +1,21 @@
 from langchain_community.retrievers import ArxivRetriever
 
+'''
+    ----------------------------------- Data Source Retriever -----------------------------------
+
+    - Retrieves relevant information from external data sources based on a user query.
+    - Connects to APIs of sources such as research databases, websites, and search enginesgit .
+    - Returns the retrieved information as Document objects.
+    - Commonly used in RAG to fetch external information for LLMs.
+'''
+
+'''
+    ----------------------------------- ArxivRetriever -----------------------------------
+
+    - Retrieves research papers from arXiv, an online repository of scientific papers.
+    - Searches papers related to the given query and returns their abstracts and metadata.
+'''
+
 # Create the retriever
 retriever = ArxivRetriever(
     load_max_docs=2,

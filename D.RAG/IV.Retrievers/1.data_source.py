@@ -3,8 +3,8 @@ from langchain_community.retrievers import ArxivRetriever
 '''
     ----------------------------------- Data Source Retriever -----------------------------------
 
-    - Retrieves relevant information from external data sources based on a user query.
-    - Connects to APIs of sources such as research databases, websites, and search enginesgit .
+    - Retrieves relevant information from external data sources based on a user query rather than personal vector database.
+    - Connects to APIs of sources such as research databases, websites, and search engines .
     - Returns the retrieved information as Document objects.
     - Commonly used in RAG to fetch external information for LLMs.
 '''
